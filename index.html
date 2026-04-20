@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHOP SECURE V2</title>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<style>
+body{background:#0b0b12;color:#fff;font-family:sans-serif;padding:10px}
+.box{background:#1a1a2e;padding:15px;border-radius:10px;margin-bottom:10px}
+input{width:100%;padding:10px;margin:5px 0;background:#000;color:#fff;border:1px solid #333}
+button{width:100%;padding:10px;margin-top:5px;font-weight:bold}
+</style>
+</head>
+
+<body>
+
+<div id="auth">
+<div class="box">
+<h3>LOGIN / REGISTER</h3>
+<input id="email" placeholder="Email">
+<input id="pass" type="password" placeholder="Password">
+<button onclick="reg()">Đăng ký</button>
+<button onclick="login()">Đăng nhập</button>
+</div>
+</div>
+
+<div id="app" style="display:none">
+<div class="box">
+<p>UID: <span id="uid"></span></p>
+<p>Số dư: <span id="bal">0</span></p>
+</div>
+
+<div class="box">
+<input id="amount" type="number" placeholder="Số tiền nạp">
+<button onclick="fakeNap()">Tạo yêu cầu nạp</button>
+</div>
+
+<div class="box">
+<button onclick="buy()">MUA KEY (10K)</button>
+</div>
+</div>
+
+<script>
+const firebaseConfig = {
+  databaseURL: "https://shopmduy-default-rtdb.asia-southeast1.firebasedatabase.app"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const auth = firebase.auth();
+
+let user;
+
+// REGISTER
+function reg(){
+  const e = email.value;
+  const p = pass.value;
+
+  auth.createUserWithEmailAndPassword(e,p)
+  .then(res=>{
+    db.ref("users/"+res.user.uid).set({
+      balance:0,
+      role:"user"
+    });
+    Swal.fire("OK","Đăng ký thành công","success");
+  })
+  .catch(err=>Swal.fire("Lỗi",err.message,"error"));
+}
+
+// LOGIN
+function login(){
+  auth.signInWithEmailAndPassword(email.value,pass.value)
+  .catch(err=>Swal.fire("Lỗi",err.message,"error"));
+}
+
+// AUTO LOGIN
+auth.onAuthStateChanged(u=>{
+  if(u){
+    user = u;
+    document.getElementById("auth").style.display="none";
+    document.getElementById("app").style.display="block";
+    uid.innerText = u.uid;
+
+    db.ref("users/"+u.uid+"/balance").on("value",snap=>{
+      bal.innerText = snap.val()||0;
+    });
+
+  }else{
+    document.getElementById("auth").style.display="block";
+    document.getElementById("app").style.display="none";
+  }
+});
+
+// NẠP (chỉ tạo request)
+function fakeNap(){
+  const amt = Number(amount.value);
+  if(amt<1000) return Swal.fire("Lỗi","Min 1k","error");
+
+  db.ref("nap_requests").push({
+    uid:user.uid,
+    amount:amt,
+    status:"pending"
+  });
+
+  Swal.fire("OK","Đã gửi yêu cầu","success");
+}
+
+// MUA KEY (KHÔNG TRỪ TIỀN TRỰC TIẾP)
+function buy(){
+  db.ref("buy_requests").push({
+    uid:user.uid,
+    item:"key",
+    price:10000,
+    status:"pending"
+  });
+
+  Swal.fire("OK","Đã gửi yêu cầu","success");
+}
+</script>
+
+</body>
+</html>
